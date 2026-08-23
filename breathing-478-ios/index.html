@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="呼吸">
+<meta name="theme-color" content="#04060f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>4-7-8 呼吸法 · 星际</title>
+<style>
+  :root{
+    --accent-inhale:#7fd8ff;
+    --accent-hold:#b79bff;
+    --accent-exhale:#ffd27a;
+    --text-soft:rgba(210,220,245,0.9);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ width:100%; height:100%; overflow:hidden; background:#04060f; }
+  body{
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--text-soft);
+    -webkit-user-select:none; user-select:none;
+    transition:opacity .8s ease;
+  }
+  body.closing{ opacity:0; }
+
+  /* ===== 静谧宇宙背景 ===== */
+  #bg{
+    position:fixed; inset:0; z-index:0;
+    background:
+      radial-gradient(120% 85% at 18% 12%, rgba(44,34,104,0.55), transparent 62%),
+      radial-gradient(100% 90% at 82% 22%, rgba(18,58,96,0.42), transparent 60%),
+      radial-gradient(130% 100% at 50% 102%, rgba(72,32,92,0.38), transparent 66%),
+      radial-gradient(80% 60% at 50% 45%, rgba(22,28,66,0.35), transparent 70%),
+      linear-gradient(162deg, #04060f 0%, #070a18 46%, #040913 100%);
+  }
+  #glow{
+    position:fixed; left:50%; top:50%; z-index:1;
+    width:64vmin; height:64vmin; transform:translate(-50%,-50%);
+    background:radial-gradient(circle, rgba(64,74,150,0.22), transparent 70%);
+    filter:blur(14px); pointer-events:none;
+  }
+  #galaxy-band{
+    position:fixed; left:-20%; top:30%; z-index:0;
+    width:140%; height:26%; transform:rotate(-16deg);
+    background:linear-gradient(90deg, transparent, rgba(120,140,220,0.10), rgba(150,160,240,0.06), transparent);
+    filter:blur(24px); pointer-events:none;
+  }
+  #vignette{
+    position:fixed; inset:0; z-index:3; pointer-events:none;
+    background:radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0,0,5,0.55) 100%);
+  }
+
+  canvas{ position:fixed; inset:0; display:block; }
+  #stars{ z-index:2; }
+  #scene{ z-index:4; }
+
+  /* ===== UI 层 ===== */
+  #ui{ position:fixed; inset:0; z-index:5; display:flex; flex-direction:column;
+       align-items:center; justify-content:space-between; padding:calc(34px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); pointer-events:none; }
+
+  #title{
+    font-weight:200; font-size:17px; letter-spacing:0.55em; text-indent:0.55em;
+    color:rgba(200,212,245,0.72); text-shadow:0 0 18px rgba(130,150,230,0.4);
+  }
+
+  #center{
+    display:flex; flex-direction:column; align-items:center;
+    transform:translateY(-4vh); text-align:center;
+  }
+  #phase{
+    font-weight:200; font-size:30px; letter-spacing:0.28em; text-indent:0.28em;
+    transition:color .6s ease, text-shadow .6s ease;
+    text-shadow:0 0 26px rgba(150,170,255,0.5);
+  }
+  #countdown{
+    font-weight:100; font-size:112px; line-height:1; margin:6px 0 2px;
+    font-variant-numeric:tabular-nums;
+    text-shadow:0 0 40px rgba(160,180,255,0.45);
+    transition:color .6s ease;
+  }
+  #sub{ font-weight:200; font-size:15px; letter-spacing:0.24em; text-indent:0.24em;
+        color:rgba(190,202,235,0.62); }
+  #cycle{ margin-top:14px; font-weight:200; font-size:13px; letter-spacing:0.2em;
+          color:rgba(170,184,225,0.5); }
+  #start-hint{ margin-top:22px; font-weight:200; font-size:13.5px; letter-spacing:0.12em;
+               color:rgba(190,205,240,0.66); animation:breathe 4s ease-in-out infinite; }
+  @keyframes breathe{ 0%,100%{opacity:.45} 50%{opacity:.9} }
+
+  /* ===== 定时关闭 ===== */
+  #timer-left{ position:fixed; top:calc(30px + env(safe-area-inset-top)); right:calc(34px + env(safe-area-inset-right)); z-index:5; pointer-events:none;
+    font-weight:200; font-size:14px; letter-spacing:0.14em; color:rgba(205,216,248,0.78);
+    font-variant-numeric:tabular-nums; text-shadow:0 0 14px rgba(140,160,240,0.35); }
+
+  /* ===== 控制栏 ===== */
+  #controls{
+    pointer-events:auto; display:flex; align-items:center; gap:14px;
+    padding:12px 18px; border-radius:40px;
+    background:rgba(16,20,44,0.45); border:1px solid rgba(140,160,230,0.16);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 8px 34px rgba(0,0,0,0.45);
+  }
+  button{
+    pointer-events:auto; cursor:pointer; border:none; outline:none;
+    font-family:inherit; color:var(--text-soft);
+    background:rgba(255,255,255,0.04); border:1px solid rgba(150,170,235,0.2);
+    border-radius:30px; padding:9px 20px; font-size:14px; font-weight:300; letter-spacing:0.08em;
+    transition:all .25s ease;
+  }
+  button:hover{ background:rgba(255,255,255,0.09); border-color:rgba(170,190,255,0.45);
+                box-shadow:0 0 18px rgba(130,155,240,0.25); }
+  button:active{ transform:scale(0.96); }
+  #startBtn{
+    min-width:96px; background:linear-gradient(135deg, rgba(120,150,255,0.22), rgba(150,110,255,0.22));
+    border-color:rgba(150,170,255,0.4); font-weight:400; letter-spacing:0.12em;
+  }
+  #startBtn:hover{ box-shadow:0 0 26px rgba(140,160,255,0.4); }
+  .icon-btn{ padding:9px 14px; font-size:15px; }
+  #volume{ -webkit-appearance:none; appearance:none; width:110px; height:4px; border-radius:3px;
+           background:rgba(150,170,235,0.25); outline:none; cursor:pointer; }
+  #volume::-webkit-slider-thumb{ -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+           background:#cdd8ff; box-shadow:0 0 12px rgba(160,180,255,0.7); cursor:pointer; }
+  #volume::-moz-range-thumb{ width:14px; height:14px; border:none; border-radius:50%;
+           background:#cdd8ff; box-shadow:0 0 12px rgba(160,180,255,0.7); cursor:pointer; }
+
+  #timer-group{ display:flex; align-items:center; gap:5px; padding-left:8px;
+    border-left:1px solid rgba(150,170,235,0.18); }
+  #timer-label{ font-weight:200; font-size:12px; letter-spacing:0.1em;
+    color:rgba(170,184,225,0.55); margin-right:3px; }
+  .timer-opt{ padding:6px 11px; font-size:12.5px; }
+  .timer-opt.active{ background:rgba(150,170,255,0.22); border-color:rgba(175,195,255,0.6);
+    color:#e6ebff; box-shadow:0 0 14px rgba(140,160,255,0.25); }
+
+  #foot-hint{ font-weight:200; font-size:12.5px; letter-spacing:0.1em;
+              color:rgba(150,165,210,0.5); }
+</style>
+</head>
+<body>
+  <div id="bg"></div>
+  <div id="galaxy-band"></div>
+  <div id="glow"></div>
+  <canvas id="stars"></canvas>
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+  <div id="timer-left" hidden>剩余 00:00</div>
+
+  <div id="ui">
+    <header id="title">4-7-8 呼吸法</header>
+
+    <div id="center">
+      <div id="phase">4-7-8</div>
+      <div id="countdown">—</div>
+      <div id="sub">点击「开始」，跟随太阳呼吸</div>
+      <div id="cycle"></div>
+      <div id="start-hint" hidden>第 1 轮 · 跟随太阳</div>
+    </div>
+
+    <div id="controls">
+      <button id="startBtn">开 始</button>
+      <button id="resetBtn" class="icon-btn" title="重置">↺</button>
+      <button id="soundBtn" class="icon-btn" title="助眠白噪音（含粉噪声）">🔊</button>
+      <input id="volume" type="range" min="0" max="100" value="60" title="音量">
+      <div id="timer-group" title="定时关闭">
+        <span id="timer-label">计时</span>
+        <button class="timer-opt" data-min="0">关</button>
+        <button class="timer-opt" data-min="5">5分</button>
+        <button class="timer-opt" data-min="15">15分</button>
+        <button class="timer-opt" data-min="30">30分</button>
+      </div>
+      <button id="fullscreenBtn" class="icon-btn" title="全屏">⛶</button>
+    </div>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+  const TWO_PI = Math.PI*2;
+  const $ = id => document.getElementById(id);
+
+  const starsCv = $('stars'), starsCtx = starsCv.getContext('2d');
+  const sceneCv = $('scene'), sceneCtx = sceneCv.getContext('2d');
+
+  const phaseEl=$('phase'), countdownEl=$('countdown'), subEl=$('sub'),
+        cycleEl=$('cycle'), startHint=$('start-hint');
+  const startBtn=$('startBtn'), resetBtn=$('resetBtn'), soundBtn=$('soundBtn'),
+        volumeEl=$('volume'), fullscreenBtn=$('fullscreenBtn'), timerLeftEl=$('timer-left');
+
+  let w=0, h=0, dpr=1;
+
+  /* ---------- 阶段定义：4-7-8（顶点映射见 layout） ---------- */
+  const phases = [
+    { key:'inhale', dur:4, label:'吸气', sub:'缓慢吸气', from:'A', to:'C', color:'#7fd8ff' },
+    { key:'hold',   dur:7, label:'憋气', sub:'屏住呼吸', from:'C', to:'B', color:'#b79bff' },
+    { key:'exhale', dur:8, label:'呼气', sub:'缓缓呼出', from:'B', to:'A', color:'#ffd27a' },
+  ];
+  const TOTAL = phases.reduce((s,p)=>s+p.dur,0); // 19
+
+  /* ---------- 三角形几何（边长 4:7:8，形状即编码时长） ---------- */
+  let tri = null;
+  function layout(){
+    const ab=8, ac=4, bc=7;
+    const A={x:0,y:0}, B={x:ab,y:0};
+    const xC=(ac*ac+ab*ab-bc*bc)/(2*ab);
+    const yC=Math.sqrt(ac*ac-xC*xC);
+    const C={x:xC,y:yC};
+    const cx=(A.x+B.x+C.x)/3, cy=(A.y+B.y+C.y)/3;
+    const bw=ab, bh=yC, margin=0.62;
+    const scale=Math.min((w*margin)/bw, (h*margin)/bh);
+    const T=p=>({ x:(p.x-cx)*scale + w/2, y:(p.y-cy)*scale + h/2 });
+    tri={ A:T(A), B:T(B), C:T(C) };
+  }
+
+  /* ---------- 星空 ---------- */
+  let stars=[], galaxy=null;
+  function initStars(){
+    stars=[];
+    const n=Math.round(Math.min(w*h, 1.6e6)/9000);
+    for(let i=0;i<n;i++){
+      const bright=Math.random();
+      stars.push({
+        x:Math.random()*w, y:Math.random()*h,
+        r: bright>0.985 ? 1.3+Math.random()*0.8 : 0.3+Math.random()*0.9,
+        base:0.15+Math.random()*0.6,
+        sp:0.25+Math.random()*1.4,
+        ph:Math.random()*TWO_PI,
+        flare: bright>0.985
+      });
+    }
+  }
+  function makeGalaxy(size){
+    const c=document.createElement('canvas'); c.width=c.height=size;
+    const g=c.getContext('2d');
+    const cx=size/2, cy=size/2, maxR=size*0.46, arms=3, count=1700;
+    g.globalCompositeOperation='lighter';
+    for(let i=0;i<count;i++){
+      const t=Math.random();
+      const arm=Math.floor(Math.random()*arms);
+      const theta=(arm/arms)*TWO_PI + t*Math.PI*3.1 + (Math.random()-0.5)*0.6;
+      const r=Math.pow(t,1.6)*maxR;
+      const j=(1-t)*13+1;
+      const x=cx+Math.cos(theta)*r+(Math.random()-0.5)*j;
+      const y=cy+Math.sin(theta)*r*0.72+(Math.random()-0.5)*j;
+      const a=(0.08+0.45*(1-t))*(0.4+Math.random()*0.6);
+      const core=Math.max(0,1-r/(maxR*0.22));
+      g.fillStyle= core>0
+        ? 'rgba(255,242,224,'+(a*core).toFixed(3)+')'
+        : 'rgba(168,190,255,'+(a*0.55).toFixed(3)+')';
+      g.fillRect(x,y, r<maxR*0.2?1.6:1.0, r<maxR*0.2?1.6:1.0);
+    }
+    const gl=g.createRadialGradient(cx,cy,0,cx,cy,maxR*0.28);
+    gl.addColorStop(0,'rgba(255,246,228,0.9)'); gl.addColorStop(1,'rgba(255,240,220,0)');
+    g.fillStyle=gl; g.fillRect(cx-maxR*0.28, cy-maxR*0.28, maxR*0.56, maxR*0.56);
+    return c;
+  }
+  function drawStars(now){
+    starsCtx.clearRect(0,0,w,h);
+    if(galaxy){
+      const gs=Math.min(w,h)*0.34;
+      starsCtx.globalAlpha=0.5;
+      starsCtx.drawImage(galaxy, 0, 0, gs, gs);
+      starsCtx.globalAlpha=1;
+    }
+    const t=now*0.001;
+    for(const s of stars){
+      const a=s.base*(0.55+0.45*Math.sin(t*s.sp+s.ph));
+      starsCtx.fillStyle='rgba(214,226,255,'+a.toFixed(3)+')';
+      starsCtx.beginPath(); starsCtx.arc(s.x,s.y,s.r,0,TWO_PI); starsCtx.fill();
+      if(s.flare){
+        starsCtx.strokeStyle='rgba(220,230,255,'+(a*0.35).toFixed(3)+')';
+        starsCtx.lineWidth=0.5;
+        const L=s.r*4;
+        starsCtx.beginPath();
+        starsCtx.moveTo(s.x-L,s.y); starsCtx.lineTo(s.x+L,s.y);
+        starsCtx.moveTo(s.x,s.y-L); starsCtx.lineTo(s.x,s.y+L);
+        starsCtx.stroke();
+      }
+    }
+  }
+
+  /* ---------- 呼吸状态 ---------- */
+  let running=false, paused=false, elapsed=0, cycles=0, lastT=null, lastPhaseIdx=-1;
+  function getBreath(sec){
+    const m=((sec%TOTAL)+TOTAL)%TOTAL;
+    let acc=0;
+    for(let i=0;i<phases.length;i++){
+      if(m < acc+phases[i].dur) return { i, local:m-acc, progress:(m-acc)/phases[i].dur, remain:phases[i].dur-(m-acc) };
+      acc+=phases[i].dur;
+    }
+    return { i:2, local:0, progress:0, remain:0 };
+  }
+  function lerp(a,b,t){ return a+(b-a)*t; }
+  function easeInOut(t){ return t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2; }
+
+  /* ---------- 定时关闭 ---------- */
+  let timerRemaining=0;
+  const timerOpts=document.querySelectorAll('.timer-opt');
+  function fmtTimer(s){
+    s=Math.max(0, Math.ceil(s));
+    const m=Math.floor(s/60), ss=s%60;
+    return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+  }
+  function setTimer(min){
+    timerOpts.forEach(b=>b.classList.toggle('active', parseInt(b.dataset.min,10)===min));
+    if(min===0){ timerRemaining=0; timerLeftEl.hidden=true; }
+    else { timerRemaining=min*60; timerLeftEl.hidden=false; timerLeftEl.textContent='剩余 '+fmtTimer(timerRemaining); }
+  }
+  function onTimerEnd(){
+    timerLeftEl.textContent='练习结束';
+    document.body.classList.add('closing');
+    setTimeout(closeApp, 800);
+  }
+  function closeApp(){
+    if(window.pywebview && window.pywebview.api && window.pywebview.api.close_window){
+      try{ window.pywebview.api.close_window(); return; }catch(e){}
+    }
+    // 浏览器模式回退
+    running=false; paused=false;
+    if(audioCtx){ try{ audioCtx.suspend(); }catch(e){} }
+    phaseEl.textContent='练习结束'; countdownEl.textContent='✓';
+    subEl.textContent='本次呼吸练习完成'; cycleEl.textContent='';
+    startBtn.textContent='再来一次'; startHint.hidden=true;
+  }
+  timerOpts.forEach(b=>b.addEventListener('click', ()=>{ setTimer(parseInt(b.dataset.min,10)); }));
+
+  /* ---------- 绘制场景 ---------- */
+  function drawScene(now, sec){
+    sceneCtx.clearRect(0,0,w,h);
+    const active = running || paused;
+    const baseR = Math.max(9, Math.min(22, Math.min(w,h)*0.024));
+    let idx=0, progress=0, sunX=tri.A.x, sunY=tri.A.y, sunScale=1;
+
+    if(active){
+      const b=getBreath(sec); idx=b.i; progress=b.progress;
+      const p=phases[idx];
+      const f=tri[p.from], t0=tri[p.to];
+      sunX=lerp(f.x,t0.x,progress); sunY=lerp(f.y,t0.y,progress);
+      const e=easeInOut(progress);
+      if(p.key==='inhale') sunScale=1+0.35*e;
+      else if(p.key==='hold') sunScale=1.35+0.02*Math.sin(now*0.002);
+      else sunScale=1.35-0.35*e;
+    } else {
+      sunX=tri.A.x; sunY=tri.A.y;
+      sunScale=1+0.06*Math.sin(now*0.0015);
+    }
+
+    for(let i=0;i<phases.length;i++){
+      const p=phases[i], f=tri[p.from], t0=tri[p.to];
+      const isActive = active && i===idx;
+      if(isActive){
+        sceneCtx.beginPath(); sceneCtx.moveTo(f.x,f.y); sceneCtx.lineTo(t0.x,t0.y);
+        sceneCtx.strokeStyle=p.color; sceneCtx.globalAlpha=0.16; sceneCtx.lineWidth=7; sceneCtx.stroke();
+        sceneCtx.beginPath(); sceneCtx.moveTo(f.x,f.y); sceneCtx.lineTo(sunX,sunY);
+        sceneCtx.strokeStyle=p.color; sceneCtx.globalAlpha=0.9; sceneCtx.lineWidth=2.4; sceneCtx.stroke();
+        sceneCtx.globalAlpha=1;
+      } else {
+        sceneCtx.beginPath(); sceneCtx.moveTo(f.x,f.y); sceneCtx.lineTo(t0.x,t0.y);
+        sceneCtx.strokeStyle='rgba(158,174,232,0.16)'; sceneCtx.lineWidth=1.4; sceneCtx.stroke();
+      }
+    }
+    sceneCtx.globalAlpha=1;
+
+    const vs=['A','B','C'];
+    for(const k of vs){
+      const v=tri[k];
+      const g=sceneCtx.createRadialGradient(v.x,v.y,0,v.x,v.y,8);
+      g.addColorStop(0,'rgba(210,222,255,0.85)'); g.addColorStop(1,'rgba(210,222,255,0)');
+      sceneCtx.fillStyle=g; sceneCtx.beginPath(); sceneCtx.arc(v.x,v.y,8,0,TWO_PI); sceneCtx.fill();
+      sceneCtx.fillStyle='rgba(226,234,255,0.95)';
+      sceneCtx.beginPath(); sceneCtx.arc(v.x,v.y,2.6,0,TWO_PI); sceneCtx.fill();
+    }
+
+    const cx=w/2, cy=h/2;
+    sceneCtx.font='300 13px "Microsoft YaHei","PingFang SC",sans-serif';
+    sceneCtx.textAlign='center'; sceneCtx.textBaseline='middle';
+    for(let i=0;i<phases.length;i++){
+      const p=phases[i], f=tri[p.from], t0=tri[p.to];
+      const mx=(f.x+t0.x)/2, my=(f.y+t0.y)/2;
+      const dx=cx-mx, dy=cy-my, L=Math.hypot(dx,dy)||1, off=22;
+      const lx=mx+dx/L*off, ly=my+dy/L*off;
+      const isActive = active && i===idx;
+      sceneCtx.fillStyle = isActive ? p.color : 'rgba(186,198,238,0.42)';
+      sceneCtx.fillText(p.label+' '+p.dur+'秒', lx, ly);
+    }
+
+    const R=sunScale*baseR;
+    const halo=sceneCtx.createRadialGradient(sunX,sunY,0,sunX,sunY,R*4.2);
+    halo.addColorStop(0,'rgba(255,224,158,0.5)');
+    halo.addColorStop(0.4,'rgba(255,190,110,0.16)');
+    halo.addColorStop(1,'rgba(255,160,80,0)');
+    sceneCtx.fillStyle=halo; sceneCtx.beginPath(); sceneCtx.arc(sunX,sunY,R*4.2,0,TWO_PI); sceneCtx.fill();
+    const core=sceneCtx.createRadialGradient(sunX,sunY,0,sunX,sunY,R);
+    core.addColorStop(0,'#fffdf4'); core.addColorStop(0.45,'#ffeec4'); core.addColorStop(1,'#ffce82');
+    sceneCtx.fillStyle=core; sceneCtx.beginPath(); sceneCtx.arc(sunX,sunY,R,0,TWO_PI); sceneCtx.fill();
+  }
+
+  /* ---------- UI 文本 ---------- */
+  let lastKey='', lastNum='';
+  function updateUI(){
+    if(!running && !paused){
+      if(lastKey!=='idle'){ lastKey='idle';
+        phaseEl.textContent='4-7-8'; countdownEl.textContent='—';
+        subEl.textContent='点击「开始」，跟随太阳呼吸'; cycleEl.textContent='';
+        phaseEl.style.color='var(--text-soft)'; countdownEl.style.color='var(--text-soft)';
+        startHint.hidden=true; }
+      return;
+    }
+    const b=getBreath(elapsed); const p=phases[b.i];
+    cycles=Math.floor(elapsed/TOTAL)+1;
+    const num=Math.ceil(b.remain);
+    if(p.key!==lastKey){
+      lastKey=p.key;
+      phaseEl.textContent=p.label;
+      phaseEl.style.color=p.color;
+      phaseEl.style.textShadow='0 0 26px '+p.color;
+      countdownEl.style.color=p.color;
+      subEl.textContent=p.sub;
+      startHint.hidden=false;
+    }
+    if(num!==lastNum){ lastNum=num; countdownEl.textContent=num; }
+    cycleEl.textContent='第 '+cycles+' 轮';
+    startHint.textContent='第 '+cycles+' 轮 · 跟随太阳';
+  }
+
+  /* ---------- 音频：粉噪声（研究支持）+ 深空布朗噪声 + 音乐性和声垫 ---------- */
+  let audioCtx=null, masterGain=null;
+  let volume=0.6, muted=false;
+  function noiseBuffer(ctx, sec, type){
+    const len=Math.floor(ctx.sampleRate*sec);
+    const buf=ctx.createBuffer(1,len,ctx.sampleRate);
+    const d=buf.getChannelData(0);
+    let last=0;
+    if(type==='brown'){
+      for(let i=0;i<len;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.2; }
+    } else {
+      let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for(let i=0;i<len;i++){
+        const w=Math.random()*2-1;
+        b0=0.99886*b0+w*0.0555179; b1=0.99332*b1+w*0.0750759;
+        b2=0.96900*b2+w*0.1538520; b3=0.86650*b3+w*0.3104856;
+        b4=0.55000*b4+w*0.5329522; b5=-0.7616*b5-w*0.0168980;
+        d[i]=(b0+b1+b2+b3+b4+b5+b6+w*0.5362)*0.11; b6=w*0.115926;
+      }
+    }
+    return buf;
+  }
+  function buildPad(ctx, master){
+    // 音乐性宇宙和声垫：A 根音 + 纯五度 + 八度 + 十二度，缓慢呼吸式起伏
+    const pad=ctx.createGain(); pad.gain.value=0.05; pad.connect(master);
+    const notes=[[110.00,0.5],[164.81,0.28],[220.00,0.22],[329.63,0.14]];
+    notes.forEach(function(n){
+      const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=n[0];
+      const g=ctx.createGain(); g.gain.value=n[1];
+      o.connect(g); g.connect(pad); o.start();
+    });
+    const lfo=ctx.createOscillator(); lfo.frequency.value=0.045;
+    const lg=ctx.createGain(); lg.gain.value=0.03;
+    lfo.connect(lg); lg.connect(pad.gain); lfo.start();
+    // 高音微光（缓慢闪烁）
+    const sh=ctx.createOscillator(); sh.type='sine'; sh.frequency.value=659.25;
+    const shG=ctx.createGain(); shG.gain.value=0.006;
+    sh.connect(shG); shG.connect(master); sh.start();
+    const tr=ctx.createOscillator(); tr.frequency.value=0.07;
+    const trG=ctx.createGain(); trG.gain.value=0.004;
+    tr.connect(trG); trG.connect(shG.gain); tr.start();
+  }
+  function playBell(){
+    // 颂钵式柔和磬声：软起音 + 长尾衰减 + 失谐泛音
+    if(!audioCtx || muted) return;
+    const ctx=audioCtx, t=ctx.currentTime;
+    const bell=ctx.createGain();
+    bell.gain.setValueAtTime(0, t);
+    bell.gain.linearRampToValueAtTime(1, t+0.018);
+    bell.gain.exponentialRampToValueAtTime(0.0001, t+2.2);
+    bell.connect(masterGain);
+    [[329.63,0.10],[659.25,0.05],[988.9,0.022],[1460.0,0.008]].forEach(function(p){
+      const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=p[0];
+      const g=ctx.createGain(); g.gain.value=p[1];
+      o.connect(g); g.connect(bell);
+      o.start(t); o.stop(t+2.3);
+    });
+  }
+  function ensureAudio(){
+    if(audioCtx){ audioCtx.resume(); return; }
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    audioCtx=ctx;
+    masterGain=ctx.createGain();
+    masterGain.gain.value = muted ? 0 : volume;
+    masterGain.connect(ctx.destination);
+
+    // 1) 粉噪声（主层，研究支持的助眠成分）
+    const pink=ctx.createBufferSource(); pink.buffer=noiseBuffer(ctx,4,'pink'); pink.loop=true;
+    const plp=ctx.createBiquadFilter(); plp.type='lowpass'; plp.frequency.value=900; plp.Q.value=0.4;
+    const pg=ctx.createGain(); pg.gain.value=0.36;
+    pink.connect(plp); plp.connect(pg); pg.connect(masterGain); pink.start();
+
+    // 2) 深空布朗噪声（低频深度）
+    const brown=ctx.createBufferSource(); brown.buffer=noiseBuffer(ctx,4,'brown'); brown.loop=true;
+    const blp=ctx.createBiquadFilter(); blp.type='lowpass'; blp.frequency.value=200; blp.Q.value=0.5;
+    const bg=ctx.createGain(); bg.gain.value=0.22;
+    brown.connect(blp); blp.connect(bg); bg.connect(masterGain); brown.start();
+
+    // 3) 音乐性和声垫
+    buildPad(ctx, masterGain);
+  }
+  function applyGain(){
+    if(!masterGain) return;
+    masterGain.gain.setTargetAtTime(muted?0:volume, audioCtx.currentTime, 0.05);
+  }
+
+  /* ---------- 主循环 ---------- */
+  function frame(now){
+    requestAnimationFrame(frame);
+    let dt=0;
+    if(lastT!=null) dt=Math.min(0.25,(now-lastT)/1000);
+    lastT=now;
+    if(running) elapsed += dt;
+    if(running){
+      const si = getBreath(elapsed).i;
+      if(si !== lastPhaseIdx){ lastPhaseIdx = si; playBell(); }
+    }
+    if(timerRemaining>0){
+      timerRemaining -= dt;
+      if(timerRemaining<=0){ timerRemaining=0; onTimerEnd(); }
+      else { timerLeftEl.textContent='剩余 '+fmtTimer(timerRemaining); }
+    }
+    drawStars(now);
+    drawScene(now, elapsed);
+    updateUI();
+  }
+
+  /* ---------- 控制 ---------- */
+  function setRunning(on){
+    running=on; paused=false;
+    if(on){ ensureAudio(); if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); }
+    startBtn.textContent = on ? '暂 停' : '开 始';
+  }
+  function togglePause(){
+    if(running){ paused=true; running=false; lastT=null;
+      if(audioCtx) audioCtx.suspend(); startBtn.textContent='继 续'; }
+    else if(paused){ paused=false; running=true; lastT=null;
+      if(audioCtx) audioCtx.resume(); startBtn.textContent='暂 停'; }
+  }
+  function doReset(){
+    running=false; paused=false; elapsed=0; cycles=0; lastT=null; lastPhaseIdx=-1;
+    lastKey=''; lastNum='';
+    startBtn.textContent='开 始';
+    if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+    updateUI();
+  }
+  startBtn.addEventListener('click', ()=>{ if(running||paused) togglePause(); else setRunning(true); });
+  resetBtn.addEventListener('click', doReset);
+  soundBtn.addEventListener('click', ()=>{ muted=!muted; applyGain();
+    soundBtn.textContent = muted ? '🔇' : '🔊'; });
+  volumeEl.addEventListener('input', ()=>{ volume=volumeEl.value/100; applyGain(); });
+  fullscreenBtn.addEventListener('click', ()=>{
+    if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  });
+  window.addEventListener('keydown', e=>{
+    if(e.code==='Space'){ e.preventDefault(); if(running||paused) togglePause(); else setRunning(true); }
+  });
+
+  /* ---------- 尺寸与初始化 ---------- */
+  function resize(){
+    dpr=window.devicePixelRatio||1;
+    w=window.innerWidth; h=window.innerHeight;
+    for(const c of [starsCv, sceneCv]){
+      c.width=Math.round(w*dpr); c.height=Math.round(h*dpr);
+      c.style.width=w+'px'; c.style.height=h+'px';
+    }
+    starsCtx.setTransform(dpr,0,0,dpr,0,0);
+    sceneCtx.setTransform(dpr,0,0,dpr,0,0);
+    layout(); initStars();
+  }
+  window.addEventListener('resize', resize);
+
+  if(!document.documentElement.requestFullscreen){ fullscreenBtn.style.display='none'; }
+  if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
+  resize();
+  galaxy = makeGalaxy(600);
+  updateUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "4-7-8 呼吸法",
+  "short_name": "呼吸",
+  "description": "4秒吸气 · 7秒憋气 · 8秒呼气，跟随太阳呼吸",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#04060f",
+  "theme_color": "#04060f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
